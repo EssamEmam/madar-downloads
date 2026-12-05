@@ -1,0 +1,51 @@
+name: Publish APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Time-limited download URL of the APK
+        required: true
+      tag:
+        description: Release tag
+        required: true
+        default: lawh-v1.1.2
+      asset:
+        description: Asset filename
+        required: true
+        default: lawh.apk
+      expected_size:
+        description: Expected size in bytes
+        required: true
+        default: "53907524"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the APK
+        run: curl -fsSL -o "${{ inputs.asset }}" "${{ inputs.url }}"
+
+      - name: Check the size
+        run: |
+          size=$(stat -c%s "${{ inputs.asset }}")
+          echo "downloaded $size bytes"
+          if [ "$size" != "${{ inputs.expected_size }}" ]; then
+            echo "size mismatch: expected ${{ inputs.expected_size }}"
+            exit 1
+          fi
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ inputs.tag }}" >/dev/null 2>&1; then
+            gh release upload "${{ inputs.tag }}" "${{ inputs.asset }}" --clobber
+          else
+            gh release create "${{ inputs.tag }}" "${{ inputs.asset }}" \
+              --title "لوح 1.1.2" \
+              --notes "تطبيق لوح — نسخة 1.1.2. التلاوة من Islamic Network / Al Quran Cloud (alquran.cloud)."
+          fi
